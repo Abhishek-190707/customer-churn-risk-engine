@@ -1,0 +1,64 @@
+{
+  "best_model": "RandomForest",
+  "optimal_threshold": 0.3597,
+  "cv_results": {
+    "LogisticRegression": {
+      "roc_auc": 0.5679,
+      "pr_auc": 0.9784
+    },
+    "RandomForest": {
+      "roc_auc": 0.5692,
+      "pr_auc": 0.9794
+    },
+    "XGBoost": {
+      "roc_auc": 0.5504,
+      "pr_auc": 0.9776
+    },
+    "LightGBM": {
+      "roc_auc": 0.5619,
+      "pr_auc": 0.9787
+    }
+  },
+  "test_roc_auc": 0.598,
+  "test_pr_auc_churn": 0.982,
+  "test_pr_auc_retained": 0.0548,
+  "confusion_matrix": [
+    [
+      1,
+      82
+    ],
+    [
+      11,
+      3156
+    ]
+  ],
+  "feature_columns": [
+    "customer_state",
+    "primary_payment_type",
+    "primary_category",
+    "total_orders",
+    "total_sellers_used",
+    "total_spend",
+    "avg_order_value",
+    "total_freight",
+    "freight_ratio",
+    "avg_items_per_order",
+    "max_installments",
+    "used_voucher",
+    "avg_product_photos",
+    "avg_product_weight_g",
+    "avg_review_score",
+    "bad_review_count",
+    "has_written_review",
+    "avg_delivery_delay_days",
+    "late_delivery_count",
+    "avg_days_between_orders",
+    "recency_days",
+    "tenure_days"
+  ],
+  "tier_cutoffs": {
+    "p20": 0.4999,
+    "p50": 0.5445,
+    "p80": 0.6084
+  }
+}
