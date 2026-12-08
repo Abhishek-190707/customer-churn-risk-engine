@@ -110,8 +110,6 @@ Churn falls steadily from the Critical tier to the Low tier, and the calibrated 
 
 The strongest global drivers are **payment installments**, **recency**, **order velocity** (`orders_per_active_month`) and **tenure**, followed by review score, freight and delivery delay.
 
-> The screenshots show an earlier version of the dashboard; the current app shows calibrated probabilities, the lift KPI and readable driver names.
-
 ## Quick start
 
 Requires Python 3.11+ (developed on 3.12, Windows 11).
