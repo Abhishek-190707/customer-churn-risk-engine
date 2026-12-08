@@ -1,11 +1,13 @@
 # E-Commerce Customer Churn & Risk Segmentation Engine
 
+[![CI](https://github.com/Abhishek-190707/customer-churn-risk-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Abhishek-190707/customer-churn-risk-engine/actions/workflows/ci.yml)
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://customer-churn-risk-engine.streamlit.app)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9-F7931E?logo=scikitlearn&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-SQL%20feature%20store-003B57?logo=sqlite&logoColor=white)
 ![SHAP](https://img.shields.io/badge/Explainability-TreeSHAP-2E8B57)
 ![Streamlit](https://img.shields.io/badge/App-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > Predicts which Olist e-commerce customers will **never buy again**, ranks them into four risk tiers, and explains each prediction with SHAP, all served through an interactive Streamlit dashboard.
 
@@ -142,6 +144,15 @@ python -m src.evaluate        # optional: print global SHAP drivers and a sample
 streamlit run app.py
 ```
 
+**Run the tests.** They use a small synthetic database, so they don't need the Olist download:
+
+```bash
+pip install -r requirements-dev.txt   # adds pytest, plus seaborn and ipykernel for the notebook
+pytest
+```
+
+The suite checks that the SQL returns one row per unique customer, that nothing after the cutoff leaks into the features, and that the committed model loads and reproduces its saved predictions. CI runs it on every push.
+
 ## Project structure
 
 ```text
@@ -163,8 +174,11 @@ customer-churn-risk-engine/
 │   └── test_predictions.csv    # Held-out predictions used by the dashboard
 ├── notebooks/
 │   └── 01_eda.ipynb            # Exploratory data analysis
+├── tests/                      # pytest: SQL uniqueness, point-in-time leakage, model smoke tests
 ├── assets/                     # README screenshots
-└── requirements.txt
+├── .github/workflows/ci.yml    # GitHub Actions: run pytest on every push
+├── requirements.txt            # Runtime dependencies
+└── requirements-dev.txt        # + pytest and notebook tooling
 ```
 
 ## Limitations & next steps
@@ -179,3 +193,7 @@ Being upfront about what this model can and can't do:
 ## Data
 
 [Olist Brazilian E-Commerce Public Dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce): about 100k orders from 2016–2018, published by Olist under CC BY-NC-SA 4.0. Downloaded automatically by `src/setup_db.py`.
+
+## License
+
+Code is released under the [MIT License](LICENSE). The Olist dataset keeps its own CC BY-NC-SA 4.0 license (see [Data](#data)).

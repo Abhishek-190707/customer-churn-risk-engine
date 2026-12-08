@@ -1,0 +1,5 @@
+# Development extras: tests and the EDA notebook.
+-r requirements.txt
+ipykernel==7.4.0
+pytest==9.2.0
+seaborn==0.13.2
