@@ -1,36 +1,87 @@
 {
+  "cutoff": "2017-09-01",
   "best_model": "RandomForest",
-  "optimal_threshold": 0.3597,
+  "n_customers": 21665,
+  "base_churn_rate": 0.9744,
   "cv_results": {
     "LogisticRegression": {
-      "roc_auc": 0.5679,
-      "pr_auc": 0.9784
+      "roc_auc": 0.559,
+      "roc_auc_std": 0.0189
     },
     "RandomForest": {
-      "roc_auc": 0.5692,
-      "pr_auc": 0.9794
+      "roc_auc": 0.5744,
+      "roc_auc_std": 0.0248
     },
     "XGBoost": {
-      "roc_auc": 0.5504,
-      "pr_auc": 0.9776
+      "roc_auc": 0.5544,
+      "roc_auc_std": 0.0285
     },
     "LightGBM": {
-      "roc_auc": 0.5619,
-      "pr_auc": 0.9787
+      "roc_auc": 0.5739,
+      "roc_auc_std": 0.0304
     }
   },
-  "test_roc_auc": 0.598,
-  "test_pr_auc_churn": 0.982,
-  "test_pr_auc_retained": 0.0548,
-  "confusion_matrix": [
-    [
-      1,
-      82
+  "test": {
+    "n": 3250,
+    "n_retained": 83,
+    "roc_auc": 0.6012,
+    "roc_auc_ci95": [
+      0.543,
+      0.66
     ],
-    [
-      11,
-      3156
-    ]
+    "retained_pr_auc": 0.0412,
+    "retained_pr_auc_baseline": 0.0255,
+    "brier_raw": 0.2046,
+    "brier_calibrated": 0.0248,
+    "retained_capture": {
+      "lowest_10pct": {
+        "retained_captured": 0.1566,
+        "lift": 1.57
+      },
+      "lowest_20pct": {
+        "retained_captured": 0.3133,
+        "lift": 1.57
+      },
+      "lowest_50pct": {
+        "retained_captured": 0.6265,
+        "lift": 1.25
+      }
+    }
+  },
+  "tier_cutoffs": {
+    "p20": 0.5015,
+    "p50": 0.5464,
+    "p80": 0.6051
+  },
+  "tier_summary": [
+    {
+      "tier": "Critical Risk",
+      "customers": 693,
+      "actual_churn_rate": 0.9885,
+      "avg_churn_prob": 0.988,
+      "avg_spend": 255.4035
+    },
+    {
+      "tier": "High Risk",
+      "customers": 924,
+      "actual_churn_rate": 0.9751,
+      "avg_churn_prob": 0.9798,
+      "avg_spend": 111.4537
+    },
+    {
+      "tier": "Moderate Risk",
+      "customers": 989,
+      "actual_churn_rate": 0.9737,
+      "avg_churn_prob": 0.9709,
+      "avg_spend": 101.8461
+    },
+    {
+      "tier": "Low Risk (Likely Repeat)",
+      "customers": 644,
+      "actual_churn_rate": 0.9596,
+      "avg_churn_prob": 0.9577,
+      "avg_spend": 118.2456
+    }
   ],
   "feature_columns": [
     "customer_state",
@@ -52,13 +103,9 @@
     "has_written_review",
     "avg_delivery_delay_days",
     "late_delivery_count",
+    "open_orders_at_cutoff",
     "avg_days_between_orders",
     "recency_days",
     "tenure_days"
-  ],
-  "tier_cutoffs": {
-    "p20": 0.4999,
-    "p50": 0.5445,
-    "p80": 0.6084
-  }
+  ]
 }
