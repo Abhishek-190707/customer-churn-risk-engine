@@ -1,80 +1,176 @@
-python -c "import urllib.request; from pathlib import Path; content = '''# E-Commerce Customer Churn & Risk Segmentation Engine
+# E-Commerce Customer Churn & Risk Segmentation Engine
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://customer-churn-risk-engine.streamlit.app)
-![Python](https://img.shields.io/badge/Python-3.12-blue)
-![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-1.5+-orange)
-![SHAP](https://img.shields.io/badge/Explainability-TreeSHAP-green)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9-F7931E?logo=scikitlearn&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-SQL%20feature%20store-003B57?logo=sqlite&logoColor=white)
+![SHAP](https://img.shields.io/badge/Explainability-TreeSHAP-2E8B57)
+![Streamlit](https://img.shields.io/badge/App-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 
-An end-to-end, leakage-free customer churn prediction and risk segmentation system built on the **Olist Brazilian E-Commerce** relational schema (6 normalized tables in SQLite). Instead of relying on brittle binary classification thresholds on an imbalanced dataset, the engine combines multi-CTE SQL feature engineering, 5-fold stratified model benchmarking, **TreeSHAP local/global explainability**, and **percentile-based Risk Tiers** deployed via an interactive Streamlit web application.
+> Predicts which Olist e-commerce customers will **never buy again**, ranks them into four risk tiers, and explains each prediction with SHAP, all served through an interactive Streamlit dashboard.
 
-**Live Interactive Dashboard:** [https://customer-churn-risk-engine.streamlit.app](https://customer-churn-risk-engine.streamlit.app)
+**[Live demo](https://customer-churn-risk-engine.streamlit.app)** · [How churn is defined](#how-churn-is-defined) · [Results](#results-at-a-glance) · [Quick start](#quick-start)
 
----
-
-## Business Problem & Anti-Leakage Architecture
-In non-subscription e-commerce, **97.44%** of customers do not place a repeat order within a 12-month horizon, and naive aggregations leak post-cutoff purchase signals into training features.
-
-* **Pipeline Flow:** Olist Raw CSVs (6 Tables) -> SQLite Warehouse (`data/churn.db`) -> Multi-CTE SQL (`sql/extract_features.sql`, strict `2017-09-01` cutoff) -> 5-Fold Stratified CV (`src/train.py`) -> TreeSHAP & 4-Tier Risk Segmentation (`src/evaluate.py`) -> Live Streamlit Dashboard (`app.py`).
-* **Zero-Leakage Observation Window (`2017-09-01`):** All behavioral features (recency, tenure, order cadence via `LAG()` window functions, freight ratios, review sentiment, and delivery delays) are computed strictly prior to September 1, 2017, while churn labels (`0` = Retained, `1` = Churned) observe subsequent activity.
-* **Pre-Aggregated Relational CTEs:** Joins across `customers`, `orders`, `order_items`, `order_payments`, `order_reviews`, and `products` are pre-aggregated at the `order_id` level before rolling up to `customer_unique_id`, preventing Cartesian row multiplication.
-* **Custom Pipeline Transformations:** `DomainFeatureEngineer` computes leak-free behavioral ratios (`orders_per_active_month`, `active_span_days`, `spend_per_item`, `is_repeat_buyer`) inside the `scikit-learn` `Pipeline` alongside rare-category grouping (`OneHotEncoder(min_frequency=25)`).
+![Dashboard overview](assets/dashboard_overview.png)
 
 ---
 
-## Model Benchmarks & Cohort Segmentation (Untouched Test Set, n = 3,250)
+## Why this project
 
-### 1. 5-Fold Stratified Cross-Validation & Test Evaluation
-Because the majority class (`Churned`) represents `97.44%` of the cohort, model evaluation prioritizes **ROC-AUC** and minority-class **Retained PR-AUC lift** over raw accuracy:
+Olist is a Brazilian marketplace where **97.4% of customers never place a second order**. A model that simply predicts "churn" for everyone is 97% accurate and completely useless. The real business question is:
 
-| Model | 5-Fold CV ROC-AUC | 5-Fold CV PR-AUC (Churned) | Status |
-| :--- | :---: | :---: | :--- |
-| **Random Forest** (`balanced_subsample`) | **0.5692** | **0.9794** | **Champion Model** |
-| Logistic Regression (`balanced`) | 0.5679 | 0.9784 | Baseline |
-| LightGBM (`class_weight=\"balanced\"`) | 0.5619 | 0.9787 | Benchmarked |
-| XGBoost (`scale_pos_weight`) | 0.5504 | 0.9776 | Benchmarked |
+> *With a limited retention budget, which customers should we target, and why are they at risk?*
 
-* **Untouched Test ROC-AUC:** `0.5980`
-* **Untouched Retained PR-AUC:** `0.0548` (**2.14x lift** over the `0.0256` random baseline)
+This project answers that end to end: a relational SQL feature pipeline, an imbalance-aware model benchmark, percentile-based risk tiers instead of a single 0/1 cutoff, and per-customer SHAP reason codes.
 
-### 2. Actionable 4-Tier Risk Segmentation
-Rather than applying a single binary `0/1` cutoff that misallocates retention budgets, predicted churn probabilities are segmented into four operational tiers:
+## Results at a glance
 
-| Risk Tier | Probability Cutoff | Test Customers | Avg Churn Prob | Actual Churn Rate | Avg Spend (BRL) | Retention Playbook |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Critical Risk** | `>= 60.84%` (P80+) | 651 | 64.69% | **98.62%** | 269.10 | Immediate win-back voucher + personal outreach on delivery/review friction |
-| **High Risk** | `54.45% - 60.83%` | 979 | 57.41% | **97.75%** | 111.54 | Targeted category replenishment reminder + free-freight threshold nudge |
-| **Moderate Risk** | `49.99% - 54.44%` | 972 | 52.17% | **97.43%** | 97.18 | Automated cross-sell digest based on primary product category |
-| **Low Risk** | `< 49.99%` (<P20) | 648 | 47.47% | **95.83%** | 120.39 | VIP loyalty points & early-access catalog (avoid unnecessary discounting) |
+Evaluated on a held-out test set of **3,250 customers (83 of whom returned)**.
 
-### 3. Top Global Churn Drivers (Mean |SHAP|)
-1. `max_installments` (`0.01734`) - Payment installment structure strongly differentiates financing behavior.
-2. `orders_per_active_month` (`0.01127`) - Engineered order velocity metric capturing early repeat momentum.
-3. `recency_days` (`0.01072`) - Days elapsed since last delivered order prior to cutoff.
-4. `tenure_days` (`0.00857`) - Customer lifespan from first purchase to cutoff.
-5. `avg_product_weight_g` (`0.00567`) - Product profile and shipping logistics proxy.
+| What we measured | Result | What it means |
+| :--- | :---: | :--- |
+| Test ROC-AUC (Random Forest) | **0.598** | Modest signal: repeat purchase is very hard to predict from one or two past orders |
+| Returning customers in the model's **lowest-risk 10%** | **16.9%** | **1.69× better** than random targeting |
+| Returning customers in the model's **lowest-risk 20%** | **32.5%** | **1.63× better** than random targeting |
+| Returning customers in the model's **lowest-risk 50%** | **62.7%** | **1.25× better** than random targeting |
 
----
+**Takeaway:** the model can't single out individual returners with confidence, but it **ranks** customers usefully. Prioritizing the lowest-risk fifth finds about 1.6× as many future repeat buyers as picking customers at random.
 
-## Repository Structure
+<details>
+<summary><b>Model benchmark: 5-fold stratified cross-validation on the training set</b></summary>
 
-* `app.py` - Interactive 3-tab Streamlit dashboard & What-If simulator
-* `requirements.txt` - Production Python dependencies
-* `sql/extract_features.sql` - Multi-CTE leakage-free SQL feature extraction query
-* `src/setup_db.py` - Olist CSV ingestion & indexing into SQLite
-* `src/data_loader.py` - SQL query execution & DataFrame loader
-* `src/train.py` - Feature engineering, 5-fold CV benchmarking & artifact export
-* `src/evaluate.py` - TreeSHAP explainability & 4-tier risk segmentation logic
-* `models/churn_pipeline.joblib` - Serialized Champion Random Forest sklearn Pipeline
-* `models/metrics.json` - CV scores, test metrics, and quantile cutoffs
-* `models/test_predictions.csv` - Out-of-sample test cohort predictions
-* `notebooks/01_eda.ipynb` - Exploratory data analysis & cohort validation
+| Model | CV ROC-AUC | Imbalance handling |
+| :--- | :---: | :--- |
+| **Random Forest** (selected) | **0.569** | `class_weight="balanced_subsample"` |
+| Logistic Regression | 0.568 | `class_weight="balanced"` |
+| LightGBM | 0.562 | `class_weight="balanced"` |
+| XGBoost | 0.550 | `scale_pos_weight` |
 
----
+All four models land within 0.02 AUC of each other, a sign that the limit is the **information in the features**, not the choice of algorithm.
 
-## Local Setup & Execution
+</details>
 
-1. Clone the repository: `git clone [https://github.com/Abhishek-190707/customer-churn-risk-engine.git](https://github.com/Abhishek-190707/customer-churn-risk-engine.git) && cd customer-churn-risk-engine`
-2. Create and activate virtual environment: `python -m venv .venv` then `.venv\\Scripts\\activate`
-3. Install dependencies: `pip install -r requirements.txt`
-4. Launch the dashboard: `streamlit run app.py`
-'''; Path('README.md').write_text(content, encoding='utf-8'); print('README.md written successfully:', Path('README.md').stat().st_size, 'bytes')"
+## How churn is defined
+
+```mermaid
+flowchart LR
+    A["<b>Observation window</b><br/>Sep 2016 → Aug 2017<br/>features from delivered orders"] --> B(["<b>Cutoff</b><br/>2017-09-01"])
+    B --> C["<b>Outcome window</b><br/>Sep 2017 → Aug 2018<br/>did the customer order again?"]
+    C -->|no further order| D["churn = 1"]
+    C -->|ordered again| E["churn = 0 (retained)"]
+```
+
+* **Unit of analysis:** `customer_unique_id`. Olist issues a new `customer_id` for every order, so the unique ID is the only way to follow one person.
+* **Cohort:** 21,665 customers with at least one delivered order before the cutoff.
+* **Label:** `churn = 1` if the customer places **no** delivered order between the cutoff and the end of the data (about 12 months).
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A["Olist CSVs<br/>6 tables"] -->|src/setup_db.py| B[("SQLite<br/>data/churn.db")]
+    B -->|"sql/extract_features.sql<br/>multi-CTE + window functions"| C["Customer feature table<br/>1 row per customer"]
+    C -->|"src/train.py<br/>5-fold CV benchmark"| D["sklearn Pipeline<br/>churn_pipeline.joblib"]
+    D -->|"src/evaluate.py<br/>TreeSHAP + tier cutoffs"| E["metrics.json<br/>test_predictions.csv"]
+    D --> F["Streamlit app<br/>app.py"]
+    E --> F
+```
+
+**Feature engineering highlights**
+
+* **SQL (`sql/extract_features.sql`)**: payments, items, products and reviews are pre-aggregated per `order_id` before rolling up to the customer, which avoids join fan-out. Order cadence comes from a `LAG()` window function.
+* **Features:** recency, tenure, order count, spend, freight ratio, installments, voucher use, product weight and photos, review score, bad and written reviews, delivery delay, and late deliveries.
+* **In-pipeline (`DomainFeatureEngineer`)**: `active_span_days`, `orders_per_active_month`, `spend_per_item`, `is_repeat_buyer`. Rare categories are grouped with `OneHotEncoder(min_frequency=25)`.
+
+## Risk tiers
+
+Instead of one 0/1 threshold, customers are bucketed by percentile of predicted risk. Each tier maps to a retention playbook:
+
+| Tier | Risk percentile | Test customers | Actual churn rate | Suggested playbook |
+| :--- | :---: | :---: | :---: | :--- |
+| 🔴 **Critical** | top 20% | 651 | 98.6% | Win-back voucher + outreach on delivery or review friction |
+| 🟠 **High** | 50th–80th | 979 | 97.8% | Category replenishment reminder + free-freight nudge |
+| 🟡 **Moderate** | 20th–50th | 972 | 97.4% | Automated cross-sell digest |
+| 🟢 **Low** | bottom 20% | 648 | 95.8% | Loyalty perks; avoid unnecessary discounts |
+
+Churn falls steadily from the Critical tier to the Low tier. Because the overall base rate is so high, every tier is still mostly churners; the tiers are for **prioritizing** spend, not for certainty.
+
+## The dashboard
+
+| Global churn drivers (mean \|SHAP\|) | Per-customer reason codes |
+| :---: | :---: |
+| ![Top 10 global churn drivers](assets/dashboard_overview_graph.png) | ![Customer inspector with SHAP drivers](assets/shap_drivers.png) |
+
+**What-if simulator:** adjust recency, reviews, delivery delay, installments and spend to see how the risk score and tier respond in real time.
+
+![What-if retention simulator](assets/what_if_simulator.png)
+
+The strongest global drivers are **payment installments**, **order velocity** (`orders_per_active_month`), **recency** and **tenure**.
+
+## Quick start
+
+Requires Python 3.11+ (developed on 3.12, Windows 11).
+
+```bash
+git clone https://github.com/Abhishek-190707/customer-churn-risk-engine.git
+cd customer-churn-risk-engine
+
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+# macOS / Linux
+source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+**Just run the dashboard.** The trained model is already in `models/`:
+
+```bash
+streamlit run app.py
+```
+
+**Rebuild everything from raw data.** The database path defaults to `sqlite:///data/churn.db`; set `DATABASE_URL` in a `.env` file to change it.
+
+```bash
+python src/setup_db.py        # download the Olist CSVs (~65 MB) and build data/churn.db
+python -m src.train           # 5-fold CV benchmark, then train and save the selected model
+python -m src.evaluate        # SHAP drivers + tier cutoffs written to models/metrics.json
+streamlit run app.py
+```
+
+## Project structure
+
+```text
+customer-churn-risk-engine/
+├── app.py                      # Streamlit dashboard: tiers, SHAP inspector, what-if simulator
+├── sql/
+│   └── extract_features.sql    # Multi-CTE feature extraction and churn labelling
+├── src/
+│   ├── setup_db.py             # Download Olist CSVs, load SQLite, create indexes
+│   ├── data_loader.py          # Run the SQL and return a DataFrame
+│   ├── train.py                # Feature pipeline, CV benchmark, model export
+│   └── evaluate.py             # TreeSHAP explanations and risk-tier logic
+├── models/
+│   ├── churn_pipeline.joblib   # Trained sklearn Pipeline (committed for Streamlit Cloud)
+│   ├── metrics.json            # CV scores, test metrics, tier cutoffs
+│   └── test_predictions.csv    # Held-out predictions used by the dashboard
+├── notebooks/
+│   └── 01_eda.ipynb            # Exploratory data analysis
+├── assets/                     # README screenshots
+└── requirements.txt
+```
+
+## Limitations & next steps
+
+Being upfront about what this model can and can't do:
+
+* **Weak predictive signal.** With a 2.6% repeat rate and mostly one-order histories, ROC-AUC is about 0.60. The test set has only 83 returners, so test metrics are noisy (bootstrap 95% CI for AUC ≈ 0.53–0.66).
+* **Scores are not calibrated probabilities.** Class reweighting pulls the scores toward 50% (mean ≈ 0.55 against a true churn rate of 97%). Use them to **rank** customers. *Next:* wrap the model in `CalibratedClassifierCV`.
+* **Minor post-cutoff information.** About 6–7% of observation-window orders were delivered, or reviewed, after the cutoff, so delivery-delay and review features can include post-cutoff dates. *Next:* null out post-cutoff delivery and review dates in the SQL.
+* **"Primary" category and payment type** are currently chosen with `MAX()`, which picks alphabetically. *Next:* pick the most frequent value with `ROW_NUMBER()`.
+* **Ideas to improve signal:** a shorter, more actionable target (repeat purchase within 90 or 180 days), category-level repurchase rates, seller-quality features, and multiple rolling cutoffs to enlarge the training set.
+
+## Data
+
+[Olist Brazilian E-Commerce Public Dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce): about 100k orders from 2016–2018, published by Olist under CC BY-NC-SA 4.0. Downloaded automatically by `src/setup_db.py`.
